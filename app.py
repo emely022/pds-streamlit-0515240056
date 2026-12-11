@@ -126,16 +126,16 @@ def inject_custom_css() -> None:
                 box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
                 padding: 0.4rem 0.6rem;
             }
-            /* Blue info boxes -> Seafoam / Aqua Green */
+            /* Info boxes -> Dusty / Pastel Pink with black text */
             [data-testid="stAlert"] [role="alert"]:has([data-testid="stAlertContentInfo"]),
             [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
-                background-color: #CCFBF1 !important;
-                border: 1px solid #5EEAD4 !important;
-                color: #134E4A !important;
+                background-color: #FCE7F3 !important;
+                border: 1px solid #F9A8D4 !important;
+                color: #111827 !important;
             }
             [data-testid="stAlertContentInfo"],
             [data-testid="stAlertContentInfo"] * {
-                color: #134E4A !important;
+                color: #111827 !important;
             }
             /* Yellow warning boxes -> Soft Lilac */
             [data-testid="stAlert"] [role="alert"]:has([data-testid="stAlertContentWarning"]),
@@ -404,18 +404,30 @@ def plot_categorical_attrition_rate(
     return fig
 
 
-def plot_age_income_scatter(df: pd.DataFrame) -> plt.Figure:
-    """Plot Age vs. MonthlyIncome scatter plot colored by Attrition status."""
+def plot_numerical_scatter(
+    df: pd.DataFrame, x_feature: str, y_feature: str
+) -> plt.Figure:
+    """Plot a scatter plot of two numerical features colored by Attrition status."""
     apply_light_plot_style()
     fig, ax = plt.subplots(figsize=(8.5, 4.6), facecolor="#FFFFFF")
     ax.set_facecolor("#FFFFFF")
+
+    axis_labels = {
+        "Age": "Age (Years)",
+        "MonthlyIncome": "Monthly Income ($)",
+        "DistanceFromHome": "Distance From Home (Miles)",
+        "TotalWorkingYears": "Total Working Years",
+        "YearsAtCompany": "Years at Company",
+        "YearsSinceLastPromotion": "Years Since Last Promotion",
+        "NumCompaniesWorked": "Number of Companies Worked",
+    }
 
     # Plot 'No' first so the minority 'Yes' points remain clearly visible on top
     for status, label in [("No", "No (Stayed)"), ("Yes", "Yes (Left)")]:
         subset = df[df["Attrition"] == status]
         ax.scatter(
-            subset["Age"],
-            subset["MonthlyIncome"],
+            subset[x_feature],
+            subset[y_feature],
             c=SCATTER_PALETTE[status],
             alpha=0.6,
             s=36,
@@ -425,14 +437,14 @@ def plot_age_income_scatter(df: pd.DataFrame) -> plt.Figure:
         )
 
     ax.set_title(
-        "Age vs. Monthly Income by Attrition Status",
+        f"{x_feature} vs. {y_feature} by Attrition Status",
         fontsize=12.5,
         fontweight="bold",
         pad=12,
     )
-    ax.set_xlabel("Age (Years)", fontsize=10.5)
-    ax.set_ylabel("Monthly Income ($)", fontsize=10.5)
-    ax.legend(title="Attrition", frameon=True, loc="upper left")
+    ax.set_xlabel(axis_labels.get(x_feature, x_feature), fontsize=10.5)
+    ax.set_ylabel(axis_labels.get(y_feature, y_feature), fontsize=10.5)
+    ax.legend(title="Attrition", frameon=True, loc="best")
     sns.despine(ax=ax)
     fig.tight_layout()
     return fig
@@ -888,7 +900,7 @@ def render_data_overview_tab(df: pd.DataFrame) -> None:
     # 4. Data Preview
     with st.container(border=True):
         st.subheader("Data Preview (First 10 Rows)")
-        st.dataframe(df.head(10), use_container_width=True)
+        st.dataframe(df.head(10), width="stretch")
 
     # 5. Data Types & Summary Statistics
     with st.container(border=True):
@@ -897,11 +909,11 @@ def render_data_overview_tab(df: pd.DataFrame) -> None:
         with dtypes_col:
             st.markdown("**Data Types & Integrity**")
             dtypes_df = build_dtypes_table(df)
-            st.dataframe(dtypes_df, use_container_width=True, hide_index=True, height=360)
+            st.dataframe(dtypes_df, width="stretch", hide_index=True, height=360)
 
         with stats_col:
             st.markdown("**Summary Statistics (Numerical Features)**")
-            st.dataframe(df.describe().T.round(2), use_container_width=True, height=360)
+            st.dataframe(df.describe().T.round(2), width="stretch", height=360)
 
     # 6. Target Variable Class Distribution
     with st.container(border=True):
@@ -925,7 +937,7 @@ def render_data_overview_tab(df: pd.DataFrame) -> None:
 
         with info_col:
             st.markdown("**Exact Counts & Percentages**")
-            st.dataframe(dist_table, use_container_width=True, hide_index=True)
+            st.dataframe(dist_table, width="stretch", hide_index=True)
 
             no_pct = attrition_pct.get("No", 0.0)
             yes_pct = attrition_pct.get("Yes", 0.0)
@@ -1006,30 +1018,70 @@ def render_data_visualization_tab(df: pd.DataFrame) -> None:
             )
 
     # -------------------------------------------------------------------------
-    # 2. Multivariate Analysis (Scatter Plot: Age vs. MonthlyIncome)
+    # 2. Interactive Multivariate Analysis (Scatter Plot)
     # -------------------------------------------------------------------------
     with st.container(border=True):
-        st.subheader("2. Multivariate Analysis: Age vs. Monthly Income (Scatter Plot)")
+        st.subheader("2. Interactive Multivariate Analysis (Scatter Plot)")
+        sel_x_col, sel_y_col = st.columns(2)
+        with sel_x_col:
+            scatter_x = st.selectbox(
+                "Select X-axis numerical feature:",
+                options=NUMERICAL_EXPLORER_FEATURES,
+                index=NUMERICAL_EXPLORER_FEATURES.index("Age"),
+                key="viz_scatter_x",
+            )
+        with sel_y_col:
+            scatter_y = st.selectbox(
+                "Select Y-axis numerical feature:",
+                options=NUMERICAL_EXPLORER_FEATURES,
+                index=NUMERICAL_EXPLORER_FEATURES.index("MonthlyIncome"),
+                key="viz_scatter_y",
+            )
+
         leavers = df[df["Attrition"] == "Yes"]
         stayers = df[df["Attrition"] == "No"]
 
         chart_col, obs_col = st.columns([2.2, 1])
         with chart_col:
-            fig_scatter = plot_age_income_scatter(df)
+            fig_scatter = plot_numerical_scatter(df, scatter_x, scatter_y)
             st.pyplot(fig_scatter)
             plt.close(fig_scatter)
 
         with obs_col:
-            st.info(
-                f"**Observation:** This scatter plot displays the joint relationship between employee "
-                f"`Age` and `MonthlyIncome`, colored by `Attrition`. Red points (`Yes`) cluster most "
-                f"heavily in the lower-left region—younger employees with lower monthly pay "
-                f"(median age **{leavers['Age'].median():.0f}** and median income "
-                f"**${leavers['MonthlyIncome'].median():,.0f}**, versus **{stayers['Age'].median():.0f}** "
-                f"and **${stayers['MonthlyIncome'].median():,.0f}** for employees who stayed). "
-                "Because there is still noticeable overlap between the two groups, our classification "
-                "model will need to combine age and pay with other factors like overtime and job role."
-            )
+            if scatter_x == "Age" and scatter_y == "MonthlyIncome":
+                st.info(
+                    f"**Observation:** This scatter plot shows the relationship between employee "
+                    f"`Age` and `MonthlyIncome`, colored by `Attrition`. Red points (`Yes`) "
+                    f"cluster most heavily in the lower-left region—younger employees with lower "
+                    f"monthly pay (median age **{leavers['Age'].median():.0f}** and median income "
+                    f"**${leavers['MonthlyIncome'].median():,.0f}**, versus "
+                    f"**{stayers['Age'].median():.0f}** and "
+                    f"**${stayers['MonthlyIncome'].median():,.0f}** for employees who stayed). "
+                    "Because there is still noticeable overlap between the two groups, our "
+                    "classification model will need to combine age and pay with other factors "
+                    "like overtime and job role."
+                )
+            elif scatter_x == scatter_y:
+                st.info(
+                    f"**Observation:** Both axes currently show `{scatter_x}`, so all points "
+                    "fall along a straight diagonal line. Choose two different numerical features "
+                    "above to explore how they interact across `Attrition` classes."
+                )
+            else:
+                pair_corr = float(df[scatter_x].corr(df[scatter_y]))
+                lx = format_feature_value(scatter_x, float(leavers[scatter_x].median()))
+                sx = format_feature_value(scatter_x, float(stayers[scatter_x].median()))
+                ly = format_feature_value(scatter_y, float(leavers[scatter_y].median()))
+                sy = format_feature_value(scatter_y, float(stayers[scatter_y].median()))
+                st.info(
+                    f"**Observation:** This scatter plot compares `{scatter_x}` and `{scatter_y}` "
+                    f"colored by `Attrition` (overall correlation **r = {pair_corr:.2f}**). "
+                    f"Employees who left (`Yes`) have medians of **{lx}** for `{scatter_x}` and "
+                    f"**{ly}** for `{scatter_y}`, compared to **{sx}** and **{sy}** for employees "
+                    f"who stayed (`No`). While group differences appear, the remaining overlap "
+                    f"confirms that our classifier needs multiple features together rather than "
+                    f"a single pair."
+                )
 
 
 def render_preprocessing_tab(df: pd.DataFrame) -> None:
@@ -1071,7 +1123,7 @@ def render_preprocessing_tab(df: pd.DataFrame) -> None:
                     "Missing (%)": (missing_counts.values / len(df) * 100).round(2),
                 }
             )
-            st.dataframe(missing_table, use_container_width=True, hide_index=True, height=280)
+            st.dataframe(missing_table, width="stretch", hide_index=True, height=280)
 
     # -------------------------------------------------------------------------
     # 2. Technique 1 — Dropping Constant & Identifier Columns
@@ -1122,13 +1174,13 @@ def render_preprocessing_tab(df: pd.DataFrame) -> None:
             }
         )
         st.markdown("**Dropped Columns Summary**")
-        st.dataframe(dropped_summary, use_container_width=True, hide_index=True)
+        st.dataframe(dropped_summary, width="stretch", hide_index=True)
 
     # -------------------------------------------------------------------------
-    # 3. Technique 2 — Categorical Feature Encoding (One-Hot Encoding)
+    # 3. Technique 2 — Encoding of Categorical Variables (One-Hot Encoding)
     # -------------------------------------------------------------------------
     with st.container(border=True):
-        st.subheader("3. Technique 2 — Categorical Feature Encoding (One-Hot Encoding)")
+        st.subheader("3. Technique 2 — Encoding of Categorical Variables (One-Hot Encoding)")
         st.markdown(
             "Machine learning algorithms require numerical inputs. After dropping constant/ID "
             "columns, the dataset has **7 categorical predictor columns**: "
@@ -1161,10 +1213,10 @@ def render_preprocessing_tab(df: pd.DataFrame) -> None:
         col_before, col_after = st.columns([1, 1.5])
         with col_before:
             st.markdown("**Before Encoding (First 5 Rows — Raw)**")
-            st.dataframe(raw_sample, use_container_width=True)
+            st.dataframe(raw_sample, width="stretch")
         with col_after:
             st.markdown("**After One-Hot Encoding (First 5 Rows — Binary)**")
-            st.dataframe(encoded_sample, use_container_width=True)
+            st.dataframe(encoded_sample, width="stretch")
 
     # -------------------------------------------------------------------------
     # 4. Technique 3 — Correlation Analysis (Numeric Features Heatmap)
@@ -1220,7 +1272,7 @@ def render_preprocessing_tab(df: pd.DataFrame) -> None:
         scale_summary.columns = ["Min", "Max", "Mean", "Std", "Range"]
 
         st.markdown("**Numerical Feature Scale Summary (Sorted by Maximum Value)**")
-        st.dataframe(scale_summary, use_container_width=True, height=280)
+        st.dataframe(scale_summary, width="stretch", height=280)
 
         st.info(
             "**Scale Check Decision:** Because feature ranges differ widely, **distance-based "
@@ -1304,7 +1356,7 @@ def render_feature_importance_tab(df: pd.DataFrame) -> None:
         st.markdown("**All Encoded Features Ranked by Random Forest Importance**")
         display_rf_df = rf_df.copy()
         display_rf_df["Importance"] = display_rf_df["Importance"].round(4)
-        st.dataframe(display_rf_df, use_container_width=True, hide_index=True, height=280)
+        st.dataframe(display_rf_df, width="stretch", hide_index=True, height=280)
 
     # -------------------------------------------------------------------------
     # 2. Method 2 — Point-Biserial / Pearson Correlation with Target
@@ -1351,10 +1403,10 @@ def render_feature_importance_tab(df: pd.DataFrame) -> None:
         c_top, c_bottom = st.columns(2)
         with c_top:
             st.markdown("**Top 5 Most Important Features**")
-            st.dataframe(top5_list, use_container_width=True, hide_index=True)
+            st.dataframe(top5_list, width="stretch", hide_index=True)
         with c_bottom:
             st.markdown("**Bottom 5 Least Important Features**")
-            st.dataframe(bottom5_list, use_container_width=True, hide_index=True)
+            st.dataframe(bottom5_list, width="stretch", hide_index=True)
 
         top_feat_str = ", ".join(f"`{f}`" for f in rf_df["Feature"].head(4))
         low_feat_str = ", ".join(f"`{f}`" for f in rf_df["Feature"].tail(3))
@@ -1597,7 +1649,7 @@ def render_prediction_tab(artifacts: dict) -> None:
             submitted = st.form_submit_button(
                 "Predict Attrition Risk",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
             )
 
     if submitted:
