@@ -13,10 +13,10 @@ import seaborn as sns
 import streamlit as st
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder
 
 # High-DPI rendering for sharp, retina-quality figures
 plt.rcParams["figure.dpi"] = 220
@@ -47,16 +47,6 @@ NUMERICAL_EXPLORER_FEATURES = [
     "NumCompaniesWorked",
 ]
 
-CATEGORICAL_EXPLORER_FEATURES = [
-    "OverTime",
-    "BusinessTravel",
-    "Department",
-    "JobRole",
-    "MaritalStatus",
-    "JobSatisfaction",
-    "WorkLifeBalance",
-]
-
 CORRELATION_FEATURES = [
     "Age",
     "MonthlyIncome",
@@ -80,23 +70,6 @@ CATEGORICAL_PREDICTOR_COLUMNS = [
     "MaritalStatus",
     "OverTime",
 ]
-
-SCALING_DEMO_COLUMNS = ["MonthlyIncome", "Age", "DistanceFromHome"]
-
-ORDINAL_LABEL_MAPS = {
-    "JobSatisfaction": {
-        1: "1 - Low",
-        2: "2 - Medium",
-        3: "3 - High",
-        4: "4 - Very High",
-    },
-    "WorkLifeBalance": {
-        1: "1 - Bad",
-        2: "2 - Good",
-        3: "3 - Better",
-        4: "4 - Best",
-    },
-}
 
 ATTRITION_PALETTE = {"No": "#2563EB", "Yes": "#EF4444"}
 SCATTER_PALETTE = {"No": "#64748B", "Yes": "#EF4444"}
@@ -310,100 +283,6 @@ def plot_numerical_feature_comparison(df: pd.DataFrame, feature: str) -> plt.Fig
     return fig
 
 
-def plot_categorical_attrition_rate(
-    rate_df: pd.DataFrame, feature: str, overall_rate: float
-) -> plt.Figure:
-    """Plot Attrition rate (%) per category, switching to horizontal bars for long labels."""
-    apply_light_plot_style()
-
-    labels = rate_df["Category"].astype(str).tolist()
-    use_horizontal = (len(labels) > 4) or any(len(lbl) > 12 for lbl in labels)
-
-    if use_horizontal:
-        fig_height = max(4.0, len(labels) * 0.52 + 1.3)
-        fig, ax = plt.subplots(figsize=(8.4, fig_height), facecolor="#FFFFFF")
-        ax.set_facecolor("#FFFFFF")
-
-        bars = sns.barplot(
-            data=rate_df,
-            y="Category",
-            x="Attrition Rate (%)",
-            color="#2563EB",
-            ax=ax,
-        )
-        max_rate = max(rate_df["Attrition Rate (%)"].max(), overall_rate, 1.0)
-        ax.set_xlim(0, max_rate * 1.18)
-
-        for bar, rate in zip(bars.patches, rate_df["Attrition Rate (%)"]):
-            ax.text(
-                bar.get_width() + max_rate * 0.015,
-                bar.get_y() + bar.get_height() / 2,
-                f"{rate:.1f}%",
-                va="center",
-                ha="left",
-                fontsize=9.5,
-                fontweight="bold",
-                color="#111827",
-            )
-
-        ax.axvline(
-            overall_rate,
-            color="#EF4444",
-            linestyle="--",
-            linewidth=1.4,
-            label=f"Overall Average ({overall_rate:.1f}%)",
-        )
-        ax.set_xlabel("Attrition Rate (%)", fontsize=10.5)
-        ax.set_ylabel(feature, fontsize=10.5)
-    else:
-        fig, ax = plt.subplots(figsize=(8.0, 4.4), facecolor="#FFFFFF")
-        ax.set_facecolor("#FFFFFF")
-
-        bars = sns.barplot(
-            data=rate_df,
-            x="Category",
-            y="Attrition Rate (%)",
-            color="#2563EB",
-            width=0.55,
-            ax=ax,
-        )
-        max_rate = max(rate_df["Attrition Rate (%)"].max(), overall_rate, 1.0)
-        ax.set_ylim(0, max_rate * 1.2)
-
-        for bar, rate in zip(bars.patches, rate_df["Attrition Rate (%)"]):
-            ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + max_rate * 0.02,
-                f"{rate:.1f}%",
-                ha="center",
-                va="bottom",
-                fontsize=9.5,
-                fontweight="bold",
-                color="#111827",
-            )
-
-        ax.axhline(
-            overall_rate,
-            color="#EF4444",
-            linestyle="--",
-            linewidth=1.4,
-            label=f"Overall Average ({overall_rate:.1f}%)",
-        )
-        ax.set_xlabel(feature, fontsize=10.5)
-        ax.set_ylabel("Attrition Rate (%)", fontsize=10.5)
-
-    ax.set_title(
-        f"Attrition Rate (%) by {feature}",
-        fontsize=12.5,
-        fontweight="bold",
-        pad=12,
-    )
-    ax.legend(frameon=True, loc="best")
-    sns.despine(ax=ax)
-    fig.tight_layout()
-    return fig
-
-
 def plot_numerical_scatter(
     df: pd.DataFrame, x_feature: str, y_feature: str
 ) -> plt.Figure:
@@ -480,60 +359,6 @@ def plot_correlation_heatmap(corr_matrix: pd.DataFrame) -> plt.Figure:
     plt.xticks(rotation=35, ha="right", fontsize=9.5)
     plt.yticks(rotation=0, fontsize=9.5)
     fig.tight_layout()
-    return fig
-
-
-def plot_scaling_comparison(
-    raw_df: pd.DataFrame, scaled_df: pd.DataFrame
-) -> plt.Figure:
-    """Plot side-by-side boxplots comparing selected features before and after StandardScaler."""
-    apply_light_plot_style()
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2), facecolor="#FFFFFF")
-    for ax in axes:
-        ax.set_facecolor("#FFFFFF")
-
-    palette = ["#2563EB", "#0EA5E9", "#6366F1"]
-
-    # Left: Original raw scales
-    raw_melted = raw_df.melt(var_name="Feature", value_name="Value")
-    sns.boxplot(
-        data=raw_melted,
-        x="Feature",
-        y="Value",
-        hue="Feature",
-        palette=palette,
-        dodge=False,
-        legend=False,
-        width=0.5,
-        ax=axes[0],
-    )
-    axes[0].set_title("Before Scaling (Original Units)", fontsize=11.5, fontweight="bold", pad=10)
-    axes[0].set_xlabel("")
-    axes[0].set_ylabel("Raw Value", fontsize=10)
-    sns.despine(ax=axes[0])
-
-    # Right: Standardized z-scores (mean = 0, std = 1)
-    scaled_melted = scaled_df.melt(var_name="Feature", value_name="Z-Score")
-    sns.boxplot(
-        data=scaled_melted,
-        x="Feature",
-        y="Z-Score",
-        hue="Feature",
-        palette=palette,
-        dodge=False,
-        legend=False,
-        width=0.5,
-        ax=axes[1],
-    )
-    axes[1].axhline(0, color="#64748B", linestyle="--", linewidth=1.1)
-    axes[1].set_title(
-        "After StandardScaler (Mean = 0, Std = 1)", fontsize=11.5, fontweight="bold", pad=10
-    )
-    axes[1].set_xlabel("")
-    axes[1].set_ylabel("Standardized Value (Z-Score)", fontsize=10)
-    sns.despine(ax=axes[1])
-
-    fig.tight_layout(w_pad=2.5)
     return fig
 
 
@@ -749,13 +574,6 @@ def train_attrition_classifier(file_path: str) -> dict:
     test_accuracy = float(accuracy_score(y_test, y_pred))
     test_error_rate = float(1.0 - test_accuracy)
     cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
-    report_dict = classification_report(
-        y_test,
-        y_pred,
-        target_names=["No (Stayed)", "Yes (Left)"],
-        output_dict=True,
-        zero_division=0,
-    )
 
     # Compute training-set-only defaults (median for numeric, mode for categorical)
     # for background features not exposed in the Tab 6 prediction form.
@@ -775,7 +593,6 @@ def train_attrition_classifier(file_path: str) -> dict:
         "y_pred": y_pred,
         "y_proba": y_proba,
         "confusion_matrix": cm,
-        "classification_report": report_dict,
         "n_train": len(X_train),
         "n_test": len(X_test),
         "feature_cols": X.columns.tolist(),
