@@ -658,6 +658,7 @@ def render_data_overview_tab(df: pd.DataFrame) -> None:
     """Render Tab 1: Data Overview with problem context, schema, stats, and target balance."""
     st.title("HR Employee Attrition Classifier")
     st.markdown(
+        "**Prepared by:** Emel Yurt (`0515240056`) — Programming for Data Science (YBSB3003)  \n"
         "**Dataset:** IBM HR Analytics Employee Attrition & Performance  \n"
         f"**Source:** [Kaggle — IBM HR Analytics Attrition Dataset]({KAGGLE_DATASET_URL})"
     )
@@ -1258,6 +1259,10 @@ def render_sidebar_summary(artifacts: dict) -> None:
             f"Evaluated on **{artifacts['n_test']:,}** held-out test employees "
             f"(80/20 stratified split; **{artifacts['n_train']:,}** training samples)."
         )
+
+        st.divider()
+        st.markdown("**Emel Yurt**")
+        st.caption("0515240056")
 
 
 def render_classification_model_tab(artifacts: dict) -> None:
