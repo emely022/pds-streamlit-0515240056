@@ -658,7 +658,12 @@ def render_data_overview_tab(df: pd.DataFrame) -> None:
     """Render Tab 1: Data Overview with problem context, schema, stats, and target balance."""
     st.title("HR Employee Attrition Classifier")
     st.markdown(
-        "**Prepared by:** Emel Yurt (`0515240056`) — Programming for Data Science (YBSB3003)  \n"
+        '<p style="font-size: 1.12rem; font-weight: 600; color: #4C1D95; margin-bottom: 0.4rem;">'
+        "Prepared by: Emel Yurt (0515240056) — Programming for Data Science (YBSB3003)"
+        "</p>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
         "**Dataset:** IBM HR Analytics Employee Attrition & Performance  \n"
         f"**Source:** [Kaggle — IBM HR Analytics Attrition Dataset]({KAGGLE_DATASET_URL})"
     )
@@ -1261,8 +1266,13 @@ def render_sidebar_summary(artifacts: dict) -> None:
         )
 
         st.divider()
-        st.markdown("**Emel Yurt**")
-        st.caption("0515240056")
+        st.markdown(
+            '<p style="font-size: 1.18rem; font-weight: 700; color: #4C1D95; margin-bottom: 0.1rem;">'
+            "Emel Yurt</p>"
+            '<p style="font-size: 0.95rem; font-weight: 500; color: #4C1D95; margin-top: 0;">'
+            "0515240056</p>",
+            unsafe_allow_html=True,
+        )
 
 
 def render_classification_model_tab(artifacts: dict) -> None:
